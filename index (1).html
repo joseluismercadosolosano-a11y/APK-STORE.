@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APK STORE</title>
+<style>
+:root{--bg:#0a1a3a;--card:#12285a;--line:#24407f;--tx:#eef3ff;--mut:#9db3e0;--btn:#2f7bff;--ok:#2ecc71;--warn:#f5b041}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.w{max-width:760px;margin:0 auto;padding:16px}header{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:22px;margin:0;letter-spacing:1px}h2{font-size:19px;margin:28px 0 10px}
+.hero{background:linear-gradient(135deg,#17358a,#0d2257);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:14px}.hero p{color:var(--mut);margin:6px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+input,textarea{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0b1d47;color:var(--tx);font:inherit}textarea{min-height:110px}
+button,.btn{background:var(--btn);color:#fff;border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:600;cursor:pointer;display:inline-block;text-decoration:none;margin-top:10px}
+button.sec{background:transparent;border:1px solid var(--line)}button:disabled{opacity:.5}
+.tiers{display:grid;gap:8px}.tier{border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;display:flex;gap:10px;margin:0;color:var(--tx)}.tier input{width:auto}.tier small{color:var(--mut);display:block}.tier.on{border-color:var(--btn);background:#16316f}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.ic{font-size:34px}.app h3{margin:6px 0 2px;font-size:17px}.app p{color:var(--mut);font-size:14px;margin:0 0 6px}.price{font-weight:700;font-size:18px}
+.pill{font-size:12px;padding:2px 9px;border-radius:99px;background:#1c3a80;color:var(--mut)}
+.bar{height:10px;background:#0b1d47;border-radius:99px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--btn)}
+.msg{padding:12px;border-radius:10px;margin-top:12px;background:#0b1d47;border:1px solid var(--line);word-break:break-word;white-space:pre-line}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+footer{color:var(--mut);font-size:13px;text-align:center;margin:30px 0 10px}
+</style></head><body><div class="w">
+<header><h1>📱 APK STORE</h1><span class="pill" id="who">Cliente</span></header>
+<div class="hero"><b style="font-size:20px">Tu app a la medida, en tu celular</b><p>Describe la aplicación que necesitas, la programamos y la recibes como archivo comprimido. También puedes comprar apps ya terminadas.</p></div>
+<h2>📝 Pide tu aplicación</h2>
+<div class="card"><div id="cupo"></div>
+<label>Tu nombre</label><input id="n" maxlength="60">
+<label>WhatsApp o correo (para avisarte)</label><input id="c" maxlength="80">
+<label>Nombre de la app</label><input id="an" maxlength="60">
+<label>Describe tu aplicación</label><textarea id="d" maxlength="1500" placeholder="¿Qué debe hacer? Pantallas, funciones, ejemplos…"></textarea>
+<label>Complejidad</label><div class="tiers" id="tiers"></div>
+<button id="send">Enviar pedido</button><div id="res"></div></div>
+<h2>🔎 Consulta tu pedido</h2>
+<div class="card"><div class="row"><input id="code" placeholder="Tu código, ej. PED-AB12CD" style="flex:2"><button id="chk" style="margin:0">Consultar</button></div><div id="st"></div></div>
+<h2>🛒 Apps disponibles</h2><div class="grid" id="apps"></div><div id="buy"></div>
+<div id="login" style="display:none"><h2>🔐 Acceso del dueño</h2><div class="card"><label>Correo</label><input id="le" type="email"><label>Contraseña</label><input id="lp" type="password"><button id="lb">Entrar</button><div id="lm"></div></div></div>
+<div id="admin" style="display:none"><h2>🔧 Panel del dueño</h2><div id="adm"></div></div>
+<footer>Pagos por transferencia bancaria · Las apps se entregan al confirmar el pago · <a href="#admin" id="ownerlink" style="color:inherit">Dueño</a></footer></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL="https://dzcyjuvoccwflryixwlp.supabase.co", SUPABASE_KEY="sb_publishable_9P_XTqMn4TDbfRe1gsyGGA_Mnk86lMM";
+const MAX=20;
+const TIERS={sencilla:["Sencilla","Una o pocas pantallas, sin internet (calculadoras, listas, notas)","desde $199 MXN"],avanzada:["Avanzada","Varias pantallas, guardado de datos, funciones propias","desde $599 MXN"],superior:["Nivel superior","Lo más difícil: servidores, juegos, cuentas de usuario","desde $1,499 MXN"]};
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let apps=[],cfg={},cupo=0,tier="sencilla",isAdmin=false,orders=[];
+const $=id=>document.getElementById(id);
+function h(tag,p,...k){const e=document.createElement(tag);for(const a in p||{}){if(a==="class")e.className=p[a];else if(a.startsWith("on"))e[a]=p[a];else e.setAttribute(a,p[a])}k.flat().forEach(x=>e.append(x&&x.nodeType?x:document.createTextNode(x??"")));return e}
+const safeUrl=u=>/^https:\/\//.test(u||"")?u:"";
+const say=(el,cls,t)=>{$(el).textContent="";$(el).append(h("div",{class:"msg "+cls},t))};
+function renderTiers(){const t=$("tiers");t.textContent="";for(const k in TIERS){const v=TIERS[k],r=h("input",{type:"radio",name:"t"});r.checked=tier===k;r.onchange=()=>{tier=k;renderTiers()};t.append(h("label",{class:"tier"+(tier===k?" on":"")},r,h("span",null,h("b",null,v[0]+" · "+v[2]),h("small",null,v[1]))))}}
+function renderCupo(){const full=cupo>=MAX;$("cupo").textContent="";$("cupo").append(h("div",null,"Cupo de pedidos: ",h("b",{class:full?"warn":"ok"},cupo+" de "+MAX+" ocupados")),h("div",{class:"bar"},h("i",{style:"width:"+Math.min(100,cupo/MAX*100)+"%"})),full?h("div",{class:"warn"},"Cupo lleno por ahora. Vuelve pronto."):"");$("send").disabled=full}
+function renderApps(){const g=$("apps");g.textContent="";if(!apps.length){g.append(h("div",{class:"card"},"Pronto habrá apps disponibles."));return}
+apps.forEach(a=>g.append(h("div",{class:"card app"},h("div",{class:"ic"},a.icon||"📦"),h("h3",null,a.name),h("p",null,a.descr),h("div",{class:"price"},"$"+a.price+" MXN"),h("button",{onclick:()=>buy(a)},"Comprar"))))}
+async function load(){const[a,s,c]=await Promise.all([sb.from("apps").select("*").order("created"),sb.from("settings").select("*").eq("id",1).maybeSingle(),sb.rpc("cupo")]);apps=a.data||[];cfg=s.data||{};cupo=c.data||0;renderApps();renderCupo()}
+async function buy(a){const{data:code,error}=await sb.rpc("crear_compra",{p_app:a.id});if(error)return;const b=$("buy");b.textContent="";
+b.append(h("div",{class:"card"},h("h3",null,"Compra: "+a.name+" — $"+a.price+" MXN"),h("div",{class:"msg"},"1) Transfiere $"+a.price+" MXN a "+(cfg.banco||"BBVA")+"\nTitular: "+(cfg.titular||"—")+"\nCLABE / cuenta: "+(cfg.clabe||"—")+"\nConcepto: "+code),
+h("p",null,"2) Guarda tu código ",h("b",null,code),". Al confirmar tu pago, ingrésalo en “Consulta tu pedido” para descargar."),
+cfg.wa?h("a",{class:"btn",href:"https://wa.me/"+encodeURIComponent(cfg.wa)+"?text="+encodeURIComponent("Pagué la app "+a.name+". Código "+code),target:"_blank",rel:"noopener"},"Enviar comprobante por WhatsApp"):""));b.scrollIntoView({behavior:"smooth"})}
+$("send").onclick=async()=>{const n=$("n").value.trim(),c=$("c").value.trim(),an=$("an").value.trim(),d=$("d").value.trim();
+if(!n||!c||!an||d.length<20)return say("res","warn","Completa todos los campos (descripción de al menos 20 caracteres).");
+$("send").disabled=true;const{data,error}=await sb.rpc("crear_pedido",{p_nombre:n,p_contacto:c,p_app:an,p_descr:d,p_tier:tier});
+if(error)say("res","warn",error.message.includes("cupo_lleno")?"El cupo se llenó. Intenta más tarde.":"No se pudo enviar. Intenta de nuevo.");
+else{say("res","ok","¡Pedido enviado! Tu código: "+data+"\nGuárdalo: con él consultas el estado y, cuando tu app esté lista, pagas y descargas.");["n","c","an","d"].forEach(i=>$(i).value="")}
+await load()};
+$("chk").onclick=async()=>{const o=$("st");o.textContent="";const code=$("code").value.trim();if(!code)return;
+const{data}=await sb.rpc("consultar",{p_code:code});const x=data&&data[0];if(!x)return say("st","warn","No encontramos ese código.");
+const m=h("div",{class:"msg"},"Estado: ",h("b",{class:["lista","pagado","entregado"].includes(x.status)?"ok":"warn"},x.status)," — "+(x.app_name||""));
+if(x.status==="lista"&&!x.delivery_url)m.append("\n🎉 ¡Tu app está lista! Transfiere el pago y envía tu comprobante para recibir la descarga.");
+if(safeUrl(x.delivery_url))m.append(h("div",null,h("a",{class:"btn",href:x.delivery_url,target:"_blank",rel:"noopener"},"⬇️ Descargar app (archivo comprimido)")));o.append(m)};
+/* ---- dueño ---- */
+async function checkAdmin(){const{data:{session}}=await sb.auth.getSession();if(!session)return;const{data}=await sb.rpc("soy_admin");isAdmin=!!data;if(isAdmin){$("login").style.display="none";$("who").textContent="Dueño";await loadAdmin()}else say("lm","warn","Esa cuenta no es de administrador.")}
+$("lb").onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:$("le").value,password:$("lp").value});if(error)return say("lm","warn","Correo o contraseña incorrectos.");checkAdmin()};
+async function loadAdmin(){const{data}=await sb.from("orders").select("*").order("created",{ascending:false});orders=data||[];renderAdmin()}
+async function upd(code,f){await sb.from("orders").update(f).eq("code",code);await Promise.all([loadAdmin(),load()])}
+function renderAdmin(){$("admin").style.display="block";const a=$("adm");a.textContent="";const f=(id,l,v)=>[h("label",null,l),h("input",{id,value:v||""})];
+a.append(h("div",{class:"card"},h("b",null,"Datos de pago"),...f("cb","Banco",cfg.banco||"BBVA"),...f("ct","Titular",cfg.titular),...f("cl","CLABE o cuenta",cfg.clabe),...f("cw","WhatsApp (con lada, solo números)",cfg.wa),h("button",{onclick:async()=>{await sb.from("settings").update({banco:$("cb").value,titular:$("ct").value,clabe:$("cl").value,wa:$("cw").value.replace(/\D/g,"")}).eq("id",1);load()}},"Guardar")));
+a.append(h("div",{class:"card"},h("b",null,"Subir app terminada"),...f("an2","Nombre"),...f("ai","Emoji","📦"),...f("ap","Precio MXN"),...f("au","Enlace al archivo comprimido (.zip) en Drive/Mega/Dropbox (https://)"),h("label",null,"Descripción"),h("textarea",{id:"ad"}),h("button",{onclick:async()=>{const n=$("an2").value.trim(),p=Number($("ap").value),u=safeUrl($("au").value.trim());if(!n||!p||!u)return;const{data}=await sb.from("apps").insert({name:n,icon:$("ai").value,price:p,descr:$("ad").value}).select().single();await sb.from("app_files").insert({app_id:data.id,url:u});await load();loadAdmin()}},"Publicar en la tienda")));
+a.append(h("b",null,"Pedidos y compras ("+orders.length+")"));
+orders.forEach(o=>{const url=h("input",{placeholder:"Enlace de descarga https://"}),num=(o.contacto||"").replace(/\D/g,"");const c=h("div",{class:"card"},h("div",null,h("b",null,o.code+" · "+o.app_name)," ",h("span",{class:"pill"},o.kind==="compra"?"compra $"+o.price:TIERS[o.tier]?.[0])));
+if(o.kind==="pedido"){c.append(h("div",null,o.nombre+" · "+o.contacto),h("p",null,o.descr),h("div",null,"Estado: ",h("b",null,o.status)),
+h("div",{class:"row"},h("button",{class:"sec",onclick:()=>upd(o.code,{status:"en desarrollo"})},"En desarrollo"),h("button",{onclick:()=>upd(o.code,{status:"lista"})},"Marcar lista")),url,
+h("button",{class:"sec",onclick:()=>{if(safeUrl(url.value))upd(o.code,{status:"entregado",delivery_url:url.value})}},"Entregar descarga (pago confirmado)"),
+num.length>=8?h("a",{class:"btn",target:"_blank",rel:"noopener",href:"https://wa.me/"+num+"?text="+encodeURIComponent("Hola "+o.nombre+", tu app "+o.app_name+" ya está lista. Código: "+o.code)},"Avisar por WhatsApp"):h("small",null,"Avisa por correo a: "+o.contacto))}
+else c.append(h("div",null,"Estado: ",h("b",null,o.status)),h("button",{onclick:async()=>{const{data}=await sb.from("app_files").select("url").eq("app_id",o.app_id).maybeSingle();if(data)upd(o.code,{status:"pagado",delivery_url:data.url})}},"Confirmar pago y entregar"));
+a.append(c)})}
+renderTiers();load();
+function irAdmin(){$("login").style.display="block";$("login").scrollIntoView({behavior:"smooth"});checkAdmin()}
+if(location.hash.toLowerCase()==="#admin")irAdmin();
+addEventListener("hashchange",()=>{if(location.hash.toLowerCase()==="#admin")irAdmin()});
+$("ownerlink").onclick=e=>{e.preventDefault();irAdmin()};
+</script></body></html>
